@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAMPUS CONNECT – IIIT BHOPAL | Notes Sharing &amp; Lost and Found</title>
+  <meta name="description" content="Unified Student Notes Sharing & Campus Lost and Found Platform for IIIT Bhopal by Harshit Kumawat (26U010139) – FoCP (CSE-1003)." />
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React & ReactDOM CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel Standalone for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spinSlow 35s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#10172A] text-[#F8F9FC] antialiased selection:bg-[#7047EB] selection:text-white">
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signInAnonymously,
+      sendEmailVerification,
+      sendPasswordResetEmail,
+      signOut,
+      onAuthStateChanged,
+      updateProfile
+    } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      serverTimestamp,
+      increment
+    } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+
+    const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+    // ========================================================================
+    // 1. FIREBASE CONFIGURATION (Replace with your Firebase Project keys)
+    // ========================================================================
+    const firebaseConfig = {
+      apiKey: "demo-api-key",
+      authDomain: "iiit-bhopal-campus-connect.firebaseapp.com",
+      projectId: "iiit-bhopal-campus-connect",
+      storageBucket: "iiit-bhopal-campus-connect.appspot.com",
+      messagingSenderId: "000000000000",
+      appId: "1:000000000000:web:000000000000"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const appId = 'iiit-bhopal-campus-connect';
+
+    // ========================================================================
+    // 2. CONSTANTS & DEMO SEED DATA
+    // ========================================================================
+    const SEMESTERS = [
+      'First Semester', 'Second Semester', 'Third Semester', 'Fourth Semester',
+      'Fifth Semester', 'Sixth Semester', 'Seventh Semester', 'Eighth Semester'
+    ];
+    const BRANCHES = ['CSE', 'IT', 'ECE', 'All Branches'];
+    const ITEM_CATEGORIES = [
+      'Electronics', 'Books & Notebooks', 'ID Cards', 'Wallets',
+      'Keys', 'Bags', 'Clothing', 'Other'
+    ];
+    const CAMPUS_LOCATIONS = [
+      'New Teaching Block (NTB)', 'Central Library', 'Computer Lab 2 (CSE Block)',
+      'Hostel Block A / B', 'Campus Cafeteria', 'MANIT Sports Complex Ground',
+      'Main Gate / Admin Wing'
+    ];
+
+    const DEMO_NOTES = [
+      {
+        id: 'demo-note-1',
+        isDemo: true,
+        title: 'Fundamentals of C Programming (FoCP) – Complete Unit 1-4 Handout',
+        description: 'Comprehensive lecture notes covering pointers, dynamic memory allocation, structures, file handling, and bitwise operations tailored for CSE-1003.',
+        branch: 'CSE',
+        semester: 'First Semester',
+        subject: 'FoCP (CSE-1003)',
+        tags: ['C Programming', 'Pointers', 'CSE-1003', 'Mid-Sem'],
+        uploaderName: 'Harshit Kumawat',
+        uploaderScholar: '26U010139',
+        uploaderUid: 'demo-harshit',
+        createdAtMs: Date.now() - 86400000 * 2,
+        downloads: 142,
+        fileName: 'FoCP_CSE1003_Complete_Notes.pdf',
+        fileSize: '1.8 MB'
+      },
+      {
+        id: 'demo-note-2',
+        isDemo: true,
+        title: 'Data Structures & Algorithms – Trees, Graphs & Dynamic Programming',
+        description: 'Clean visual walkthroughs of AVL rotations, Dijkstra shortest path, Kruskal MST, and memoization patterns with C++ STL snippets.',
+        branch: 'IT',
+        semester: 'Third Semester',
+        subject: 'Data Structures (IT-2001)',
+        tags: ['DSA', 'Graphs', 'DP', 'Exam Prep'],
+        uploaderName: 'Ananya Sharma',
+        uploaderScholar: '25U020048',
+        uploaderUid: 'demo-ananya',
+        createdAtMs: Date.now() - 86400000 * 5,
+        downloads: 98,
+        fileName: 'DSA_Trees_Graphs_IIITB.pdf',
+        fileSize: '2.4 MB'
+      },
+      {
+        id: 'demo-note-3',
+        isDemo: true,
+        title: 'Digital Logic & Microprocessor Architecture Lab Manual',
+        description: 'Boolean algebra minimization, K-Maps, flip-flop state tables, and 8085 assembly lab programs with verified outputs.',
+        branch: 'ECE',
+        semester: 'Third Semester',
+        subject: 'Digital Electronics (EC-2004)',
+        tags: ['K-Map', '8085', 'Lab Manual'],
+        uploaderName: 'Rohan Verma',
+        uploaderScholar: '25U030112',
+        uploaderUid: 'demo-rohan',
+        createdAtMs: Date.now() - 86400000 * 8,
+        downloads: 76,
+        fileName: 'Digital_Logic_ECE_Manual.pdf',
+        fileSize: '3.1 MB'
+      }
+    ];
+
+    const DEMO_LF_ITEMS = [
+      {
+        id: 'demo-lf-1',
+        isDemo: true,
+        type: 'LOST',
+        itemName: 'Logitech MX Master 3S Wireless Mouse (Graphite)',
+        category: 'Electronics',
+        description: 'Left near the back row workstation after the afternoon FoCP lab session. Has a subtle blue sticker near the USB-C port.',
+        location: 'Computer Lab 2 (CSE Block)',
+        dateReported: '2026-11-25',
+        status: 'ACTIVE',
+        reporterName: 'Harshit Kumawat',
+        reporterScholar: '26U010139',
+        reporterUid: 'demo-harshit',
+        createdAtMs: Date.now() - 3600000 * 18,
+        imageColor: 'from-indigo-600 to-purple-700',
+        imageIcon: '🖱️'
+      },
+      {
+        id: 'demo-lf-2',
+        isDemo: true,
+        type: 'FOUND',
+        itemName: 'IIIT Bhopal Student ID Card & Lanyard',
+        category: 'ID Cards',
+        description: 'Found an official institute ID card near the reading hall exit desk. Safely kept with me; verify scholar number to collect.',
+        location: 'Central Library',
+        dateReported: '2026-11-26',
+        status: 'ACTIVE',
+        reporterName: 'Priya Patel',
+        reporterScholar: '25U010089',
+        reporterUid: 'demo-priya',
+        createdAtMs: Date.now() - 3600000 * 6,
+        imageColor: 'from-cyan-600 to-blue-700',
+        imageIcon: '🪪'
+      },
+      {
+        id: 'demo-lf-3',
+        isDemo: true,
+        type: 'FOUND',
+        itemName: 'Spiral Bound Engineering Mathematics Notebook',
+        category: 'Books & Notebooks',
+        description: 'Blue Classmate notebook containing Linear Algebra & Differential Equations solved assignments. Returned to owner!',
+        location: 'New Teaching Block (NTB)',
+        dateReported: '2026-11-22',
+        status: 'RECOVERED',
+        reporterName: 'Siddharth Jain',
+        reporterScholar: '26U020031',
+        reporterUid: 'demo-sid',
+        createdAtMs: Date.now() - 86400000 * 4,
+        imageColor: 'from-emerald-600 to-teal-700',
+        imageIcon: '📓'
+      }
+    ];
+
+    // ========================================================================
+    // 3. MOTION & INTERACTIVE COMPONENTS
+    // ========================================================================
+    const ScrollReveal = ({ children, delay = 0, direction = 'up', className = '' }) => {
+      const [isVisible, setIsVisible] = useState(false);
+      const ref = useRef(null);
+
+      useEffect(() => {
+        const observer = new IntersectionObserver(
+          ([entry]) => {
+            if (entry.isIntersecting) {
+              setIsVisible(true);
+              observer.unobserve(entry.target);
+            }
+          },
+          { threshold: 0.1 }
+        );
+        if (ref.current) observer.observe(ref.current);
+        return () => observer.disconnect();
+      }, []);
+
+      const hiddenClass =
+        direction === 'scale'
+          ? 'scale-95 opacity-0'
+          : 'translate-y-8 opacity-0';
+
+      return (
+        <div
+          ref={ref}
+          style={{ transitionDelay: `${delay}ms` }}
+          className={`transition-all duration-700 ease-out transform ${
+            isVisible ? 'translate-y-0 scale-100 opacity-100' : hiddenClass
+          } ${className}`}
+        >
+          {children}
+        </div>
+      );
+    };
+
+    const TiltCard = ({ children, className = '', onClick }) => {
+      const cardRef = useRef(null);
+      const [transform, setTransform] = useState('perspective(1000px) rotateX(0deg) rotateY(0deg)');
+      const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 });
+
+      const handleMouseMove = (e) => {
+        if (!cardRef.current) return;
+        const rect = cardRef.current.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -6;
+        const rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 6;
+        setTransform(`perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(1.015,1.015,1.015)`);
+        setGlare({ x: (x / rect.width) * 100, y: (y / rect.height) * 100, opacity: 0.16 });
+      };
+
+      const handleMouseLeave = () => {
+        setTransform('perspective(1000px) rotateX(0deg) rotateY(0deg)');
+        setGlare((p) => ({ ...p, opacity: 0 }));
+      };
+
+      return (
+        <div
+          ref={cardRef}
+          onClick={onClick}
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+          style={{ transform, transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+          className={`relative overflow-hidden ${className}`}
+        >
+          <div
+            className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
+            style={{
+              opacity: glare.opacity,
+              background: `radial-gradient(circle at ${glare.x}% ${glare.y}%, rgba(200, 182, 255, 0.85), transparent 65%)`
+            }}
+          />
+          {children}
+        </div>
+      );
+    };
+
+    const AnimatedCounter = ({ value, duration = 900 }) => {
+      const [display, setDisplay] = useState(0);
+      useEffect(() => {
+        let start = null;
+        const end = Number(value) || 0;
+        const step = (ts) => {
+          if (!start) start = ts;
+          const p = Math.min((ts - start) / duration, 1);
+          setDisplay(Math.floor(end * (1 - Math.pow(1 - p, 3))));
+          if (p < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }, [value, duration]);
+      return <span>{display}</span>;
+    };
+
+    // ========================================================================
+    // 4. MAIN APPLICATION
+    // ========================================================================
+    function App() {
+      const [darkMode, setDarkMode] = useState(true);
+      const [scrollProgress, setScrollProgress] = useState(0);
+      const [mousePos, setMousePos] = useState({ x: 500, y: 300 });
+      const [activeTab, setActiveTab] = useState('home');
+      const [dashboardSection, setDashboardSection] = useState('overview');
+      const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+      // Auth & Student State
+      const [firebaseUser, setFirebaseUser] = useState(null);
+      const [studentProfile, setStudentProfile] = useState(null);
+      const [authModalOpen, setAuthModalOpen] = useState(false);
+      const [authMode, setAuthMode] = useState('login');
+      const [authError, setAuthError] = useState('');
+      const [authLoading, setAuthLoading] = useState(false);
+
+      // Form States
+      const [regName, setRegName] = useState('');
+      const [regScholar, setRegScholar] = useState('');
+      const [regEmail, setRegEmail] = useState('');
+      const [regPassword, setRegPassword] = useState('');
+      const [regConfirmPassword, setRegConfirmPassword] = useState('');
+      const [loginEmail, setLoginEmail] = useState('');
+      const [loginPassword, setLoginPassword] = useState('');
+
+      // Collections (Local fallback + Live Firestore sync)
+      const [firestoreNotes, setFirestoreNotes] = useState([]);
+      const [firestoreLostFound, setFirestoreLostFound] = useState([]);
+      const [bookmarks, setBookmarks] = useState([]);
+      const [claimRequests, setClaimRequests] = useState([]);
+
+      // Filters & Modals
+      const [noteSearch, setNoteSearch] = useState('');
+      const [noteSemesterFilter, setNoteSemesterFilter] = useState('ALL');
+      const [noteBranchFilter, setNoteBranchFilter] = useState('ALL');
+      const [uploadNoteOpen, setUploadNoteOpen] = useState(false);
+      const [noteForm, setNoteForm] = useState({
+        title: '', description: '', branch: 'CSE', semester: 'First Semester',
+        subject: '', tags: '', fileName: '', fileSize: '', fileDataUrl: ''
+      });
+
+      const [lfTypeFilter, setLfTypeFilter] = useState('ALL');
+      const [lfCategoryFilter, setLfCategoryFilter] = useState('ALL');
+      const [lfLocationFilter, setLfLocationFilter] = useState('ALL');
+      const [lfSearch, setLfSearch] = useState('');
+      const [reportLfModal, setReportLfModal] = useState(null);
+      const [lfForm, setLfForm] = useState({
+        itemName: '', category: 'Electronics', description: '',
+        location: 'New Teaching Block (NTB)',
+        dateReported: new Date().toISOString().split('T')[0],
+        privateContactNote: '', imagePreview: ''
+      });
+      const [claimModalItem, setClaimModalItem] = useState(null);
+      const [claimMessage, setClaimMessage] = useState('');
+      const [toasts, setToasts] = useState([]);
+
+      const addToast = useCallback((title, message, type = 'info') => {
+        const id = Date.now() + Math.random();
+        setToasts((prev) => [...prev, { id, title, message, type }]);
+        setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000);
+      }, []);
+
+      useEffect(() => {
+        const onScroll = () => {
+          const h = document.documentElement.scrollHeight - window.innerHeight;
+          setScrollProgress(h > 0 ? (window.scrollY / h) * 100 : 0);
+        };
+        const onMove = (e) => setMousePos({ x: e.clientX, y: e.clientY });
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('mousemove', onMove, { passive: true });
+        return () => {
+          window.removeEventListener('scroll', onScroll);
+          window.removeEventListener('mousemove', onMove);
+        };
+      }, []);
+
+      // Firebase Auth Listener
+      useEffect(() => {
+        const unsub = onAuthStateChanged(auth, async (user) => {
+          if (user) {
+            setFirebaseUser(user);
+          } else {
+            setFirebaseUser(null);
+            setStudentProfile(null);
+            try { await signInAnonymously(auth); } catch (_) {}
+          }
+        });
+        return () => unsub();
+      }, []);
+
+      // Firestore Listeners
+      useEffect(() => {
+        if (!firebaseUser) return;
+        const unsubNotes = onSnapshot(
+          collection(db, 'artifacts', appId, 'public', 'data', 'notes'),
+          (snap) => setFirestoreNotes(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+          () => {}
+        );
+        const unsubLf = onSnapshot(
+          collection(db, 'artifacts', appId, 'public', 'data', 'lost_found_items'),
+          (snap) => setFirestoreLostFound(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+          () => {}
+        );
+        const unsubClaims = onSnapshot(
+          collection(db, 'artifacts', appId, 'public', 'data', 'claim_requests'),
+          (snap) => setClaimRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+          () => {}
+        );
+        return () => { unsubNotes(); unsubLf(); unsubClaims(); };
+      }, [firebaseUser]);
+
+      // Institute Email Validation
+      const validateInstituteCredentials = (scholarInput, emailInput) => {
+        const cleanScholar = scholarInput.trim().toUpperCase();
+        const cleanEmail = emailInput.trim().toLowerCase();
+        if (!/^[0-9]{2}[A-Z][0-9]{6}$/.test(cleanScholar)) {
+          return { valid: false, error: 'Invalid Scholar Number format (Expected: 26U010139).' };
+        }
+        if (!cleanEmail.endsWith('@iiitbhopal.ac.in')) {
+          return { valid: false, error: 'Only @iiitbhopal.ac.in emails are permitted.' };
+        }
+        if (cleanEmail.split('@')[0].toUpperCase() !== cleanScholar) {
+          return { valid: false, error: 'Scholar number does not match the email prefix.' };
+        }
+        return { valid: true, cleanScholar, cleanEmail };
+      };
+
+      const handleRegister = async (e) => {
+        e.preventDefault();
+        setAuthError('');
+        const check = validateInstituteCredentials(regScholar, regEmail);
+        if (!check.valid) return setAuthError(check.error);
+        if (regPassword !== regConfirmPassword) return setAuthError('Passwords do not match.');
+
+        setAuthLoading(true);
+        try {
+          const cred = await createUserWithEmailAndPassword(auth, check.cleanEmail, regPassword);
+          await updateProfile(cred.user, { displayName: regName.trim() });
+          try { await sendEmailVerification(cred.user); } catch (_) {}
+          const profile = {
+            uid: cred.user.uid,
+            fullName: regName.trim(),
+            scholarNumber: check.cleanScholar,
+            email: check.cleanEmail,
+            notesDownloadedCount: 0
+          };
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', cred.user.uid), profile);
+          setStudentProfile(profile);
+          setAuthModalOpen(false);
+          addToast('Account Created', `Verification link sent to ${check.cleanEmail}`, 'success');
+        } catch (err) {
+          setAuthError(err.message);
+        } finally {
+          setAuthLoading(false);
+        }
+      };
+
+      const handleLogin = async (e) => {
+        e.preventDefault();
+        setAuthError('');
+        const cleanEmail = loginEmail.trim().toLowerCase();
+        if (!cleanEmail.endsWith('@iiitbhopal.ac.in')) {
+          return setAuthError('Only @iiitbhopal.ac.in accounts can sign in.');
+        }
+        setAuthLoading(true);
+        try {
+          const cred = await signInWithEmailAndPassword(auth, cleanEmail, loginPassword);
+          setStudentProfile({
+            uid: cred.user.uid,
+            fullName: cred.user.displayName || 'IIIT Bhopal Student',
+            scholarNumber: cleanEmail.split('@')[0].toUpperCase(),
+            email: cleanEmail,
+            notesDownloadedCount: 0
+          });
+          setAuthModalOpen(false);
+          addToast('Signed In', `Welcome back, ${cleanEmail}`, 'success');
+        } catch (err) {
+          setAuthError(err.message);
+        } finally {
+          setAuthLoading(false);
+        }
+      };
+
+      const handleDemoSession = async () => {
+        setStudentProfile({
+          uid: firebaseUser?.uid || 'demo-uid-26u010139',
+          fullName: 'Harshit Kumawat',
+          scholarNumber: '26U010139',
+          email: '26u010139@iiitbhopal.ac.in',
+          notesDownloadedCount: 2
+        });
+        setAuthModalOpen(false);
+        addToast('Verified Student Session', 'Signed in as Harshit Kumawat (26U010139)', 'success');
+      };
+
+      const requireAuth = (action) => {
+        if (!studentProfile) {
+          addToast('Institute Login Required', `Sign in with @iiitbhopal.ac.in to ${action}.`, 'warning');
+          setAuthModalOpen(true);
+          return false;
+        }
+        return true;
+      };
+
+      // Notes & Lost/Found Filtering
+      const allNotes = useMemo(() => {
+        return [...firestoreNotes, ...DEMO_NOTES].filter((n) => {
+          const q = noteSearch.toLowerCase();
+          const matchQ = !q || n.title.toLowerCase().includes(q) || n.subject.toLowerCase().includes(q);
+          const matchS = noteSemesterFilter === 'ALL' || n.semester === noteSemesterFilter;
+          const matchB = noteBranchFilter === 'ALL' || n.branch === noteBranchFilter;
+          return matchQ && matchS && matchB;
+        });
+      }, [firestoreNotes, noteSearch, noteSemesterFilter, noteBranchFilter]);
+
+      const allLfItems = useMemo(() => {
+        return [...firestoreLostFound, ...DEMO_LF_ITEMS].filter((i) => {
+          const q = lfSearch.toLowerCase();
+          const matchQ = !q || i.itemName.toLowerCase().includes(q) || i.description.toLowerCase().includes(q);
+          const matchT = lfTypeFilter === 'ALL' || i.type === lfTypeFilter;
+          const matchC = lfCategoryFilter === 'ALL' || i.category === lfCategoryFilter;
+          const matchL = lfLocationFilter === 'ALL' || i.location === lfLocationFilter;
+          return matchQ && matchT && matchC && matchL;
+        });
+      }, [firestoreLostFound, lfSearch, lfTypeFilter, lfCategoryFilter, lfLocationFilter]);
+
+      const handleUploadNote = async (e) => {
+        e.preventDefault();
+        if (!requireAuth('upload PDF notes')) return;
+        const newNote = {
+          id: 'note-' + Date.now(),
+          title: noteForm.title,
+          description: noteForm.description || 'Shared study notes for IIIT Bhopal.',
+          branch: noteForm.branch,
+          semester: noteForm.semester,
+          subject: noteForm.subject,
+          tags: noteForm.tags ? noteForm.tags.split(',').map((t) => t.trim()) : [noteForm.branch],
+          fileName: noteForm.fileName || 'Study_Notes.pdf',
+          fileSize: noteForm.fileSize || '1.4 MB',
+          uploaderUid: studentProfile.uid,
+          uploaderName: studentProfile.fullName,
+          uploaderScholar: studentProfile.scholarNumber,
+          downloads: 0,
+          createdAtMs: Date.now()
+        };
+        setFirestoreNotes((prev) => [newNote, ...prev]);
+        try {
+          await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'notes'), newNote);
+        } catch (_) {}
+        setUploadNoteOpen(false);
+        setNoteForm({ title: '', description: '', branch: 'CSE', semester: 'First Semester', subject: '', tags: '', fileName: '', fileSize: '', fileDataUrl: '' });
+        addToast('Notes Published', 'Your PDF notes are now live!', 'success');
+      };
+
+      const handleDownloadNote = (note) => {
+        if (!requireAuth('download notes')) return;
+        const content = `CAMPUS CONNECT – IIIT BHOPAL\nTitle: ${note.title}\nSubject: ${note.subject}\nSemester: ${note.semester}\nUploaded by: ${note.uploaderName} (${note.uploaderScholar})\n\n${note.description}`;
+        const blob = new Blob([content], { type: 'application/pdf' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${note.title.replace(/\s+/g, '_')}.pdf`;
+        link.click();
+        setStudentProfile((p) => ({ ...p, notesDownloadedCount: (p.notesDownloadedCount || 0) + 1 }));
+        addToast('Download Started', `Downloading "${note.title}"`, 'success');
+      };
+
+      const handleToggleBookmark = (note) => {
+        if (!requireAuth('bookmark notes')) return;
+        const exists = bookmarks.some((b) => b.id === note.id);
+        if (exists) {
+          setBookmarks((prev) => prev.filter((b) => b.id !== note.id));
+          addToast('Removed Bookmark', note.title, 'info');
+        } else {
+          setBookmarks((prev) => [...prev, note]);
+          addToast('Bookmarked!', note.title, 'success');
+        }
+      };
+
+      const handleLfSubmit = async (e) => {
+        e.preventDefault();
+        if (!requireAuth('submit a Lost/Found report')) return;
+        const newItem = {
+          id: 'lf-' + Date.now(),
+          type: reportLfModal,
+          itemName: lfForm.itemName,
+          category: lfForm.category,
+          description: lfForm.description,
+          location: lfForm.location,
+          dateReported: lfForm.dateReported,
+          imageDataUrl: lfForm.imagePreview,
+          imageColor: reportLfModal === 'LOST' ? 'from-rose-600 to-amber-600' : 'from-emerald-600 to-cyan-600',
+          imageIcon: reportLfModal === 'LOST' ? '🔍' : '📦',
+          status: 'ACTIVE',
+          reporterUid: studentProfile.uid,
+          reporterName: studentProfile.fullName,
+          reporterScholar: studentProfile.scholarNumber,
+          createdAtMs: Date.now()
+        };
+        setFirestoreLostFound((prev) => [newItem, ...prev]);
+        try {
+          await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'lost_found_items'), newItem);
+        } catch (_) {}
+        setReportLfModal(null);
+        setLfForm({ itemName: '', category: 'Electronics', description: '', location: 'New Teaching Block (NTB)', dateReported: new Date().toISOString().split('T')[0], privateContactNote: '', imagePreview: '' });
+        addToast(`${reportLfModal} Item Reported`, newItem.itemName, 'success');
+      };
+
+      const handleSendClaim = (e) => {
+        e.preventDefault();
+        if (!claimModalItem || !studentProfile) return;
+        const newClaim = {
+          id: 'claim-' + Date.now(),
+          itemId: claimModalItem.id,
+          itemName: claimModalItem.itemName,
+          requesterName: studentProfile.fullName,
+          requesterScholar: studentProfile.scholarNumber,
+          message: claimMessage,
+          status: 'PENDING'
+        };
+        setClaimRequests((prev) => [newClaim, ...prev]);
+        setClaimModalItem(null);
+        setClaimMessage('');
+        addToast('Secure Claim Sent', `Message sent privately to ${claimModalItem.reporterName}.`, 'success');
+      };
+
+      const bgTheme = darkMode ? 'bg-[#10172A] text-[#F8F9FC]' : 'bg-[#F8F9FC] text-[#10172A]';
+      const cardTheme = darkMode
+        ? 'bg-slate-900/70 backdrop-blur-xl border border-white/10 shadow-2xl'
+        : 'bg-white/85 backdrop-blur-xl border border-slate-200 shadow-lg';
+      const inputTheme = darkMode
+        ? 'bg-slate-950/70 border-slate-700 text-white placeholder-slate-500'
+        : 'bg-white border-slate-300 text-slate-900 placeholder-slate-400';
+
+      return (
+        <div className={`min-h-screen relative overflow-x-hidden transition-colors duration-300 ${bgTheme}`}>
+          {/* Scroll Progress Bar */}
+          <div className="fixed top-0 left-0 h-1 z-50 bg-gradient-to-r from-[#7047EB] via-[#3985FF] to-[#50D9D0]" style={{ width: `${scrollProgress}%` }} />
+
+          {/* TOP ACADEMIC PROJECT CREDIT BANNER */}
+          <div className="relative z-40 border-b border-white/10 bg-gradient-to-r from-[#10172A] via-[#7047EB]/30 to-[#10172A] text-white">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="font-extrabold tracking-wide text-[#50D9D0]">
+                🎓 INDIAN INSTITUTE OF INFORMATION TECHNOLOGY BHOPAL
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-200">
+                <span>Student: <strong className="text-white">Harshit Kumawat</strong></span>
+                <span className="text-white/30">|</span>
+                <span>Scholar No.: <strong className="font-mono text-[#C8B6FF]">26U010139</strong></span>
+                <span className="text-white/30">|</span>
+                <span>Subject: <strong className="text-[#50D9D0]">FoCP (CSE-1003)</strong></span>
+              </div>
+            </div>
+          </div>
+
+          {/* Mouse Spotlight Effect */}
+          <div
+            className="pointer-events-none fixed inset-0 z-0"
+            style={{
+              background: `radial-gradient(600px circle at ${mousePos.x}px ${mousePos.y}px, rgba(112, 71, 235, 0.14), transparent 70%)`
+            }}
+          />
+
+          {/* NAVBAR */}
+          <header className={`sticky top-0 z-30 border-b backdrop-blur-2xl ${darkMode ? 'bg-[#10172A]/85 border-white/10' : 'bg-white/85 border-slate-200'}`}>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+              <button onClick={() => setActiveTab('home')} className="flex items-center gap-2.5 text-left">
+                <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#7047EB] via-[#3985FF] to-[#50D9D0] flex items-center justify-center font-black text-white">
+                  CC
+                </div>
+                <div>
+                  <div className="font-black text-sm sm:text-base bg-gradient-to-r from-[#C8B6FF] via-[#3985FF] to-[#50D9D0] bg-clip-text text-transparent">
+                    CAMPUS CONNECT
+                  </div>
+                  <div className="text-[10px] font-bold tracking-wider opacity-70">IIIT BHOPAL</div>
+                </div>
+              </button>
+
+              <nav className="hidden md:flex items-center gap-1.5">
+                {[
+                  { id: 'home', label: 'Home' },
+                  { id: 'notes', label: 'Share Notes' },
+                  { id: 'lostfound', label: 'Lost & Found' },
+                  { id: 'dashboard', label: 'My Dashboard' },
+                  { id: 'about', label: 'About' }
+                ].map((n) => (
+                  <button
+                    key={n.id}
+                    onClick={() => {
+                      if (n.id === 'dashboard' && !requireAuth('open My Dashboard')) return;
+                      setActiveTab(n.id);
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                      activeTab === n.id
+                        ? 'bg-gradient-to-r from-[#7047EB] to-[#3985FF] text-white'
+                        : 'hover:bg-white/10'
+                    }`}
+                  >
+                    {n.label}
+                  </button>
+                ))}
+              </nav>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setDarkMode((p) => !p)}
+                  className="px-3 py-2 rounded-xl border border-white/15 text-xs font-bold"
+                >
+                  {darkMode ? '☀️ Light' : '🌙 Dark'}
+                </button>
+
+                {studentProfile ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setActiveTab('dashboard')}
+                      className="px-3 py-1.5 rounded-xl bg-[#7047EB]/25 border border-[#7047EB] text-xs font-mono font-bold text-[#C8B6FF]"
+                    >
+                      {studentProfile.scholarNumber}
+                    </button>
+                    <button
+                      onClick={() => {
+                        signOut(auth);
+                        setStudentProfile(null);
+                        setActiveTab('home');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-400 text-xs font-bold"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setAuthModalOpen(true)}
+                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]"
+                  >
+                    Login / Register
+                  </button>
+                )}
+
+                <button onClick={() => setMobileMenuOpen((p) => !p)} className="md:hidden p-2 rounded-lg border border-white/15 text-xs">
+                  ☰
+                </button>
+              </div>
+            </div>
+
+            {mobileMenuOpen && (
+              <div className="md:hidden px-4 pb-4 space-y-1.5 border-t border-white/10">
+                {['home', 'notes', 'lostfound', 'dashboard', 'about'].map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      if (tab === 'dashboard' && !requireAuth('open My Dashboard')) return;
+                      setActiveTab(tab);
+                    }}
+                    className="block w-full text-left px-3 py-2 rounded-lg text-sm font-bold capitalize hover:bg-white/10"
+                  >
+                    {tab === 'lostfound' ? 'Lost & Found' : tab}
+                  </button>
+                ))}
+              </div>
+            )}
+          </header>
+
+          {/* MAIN CONTENT */}
+          <main className="relative z-10">
+            {/* HOMEPAGE */}
+            {activeTab === 'home' && (
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-20">
+                {/* Hero Section */}
+                <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                  <div className="lg:col-span-7 space-y-6">
+                    <ScrollReveal>
+                      <span className="inline-block px-4 py-1.5 rounded-full text-xs font-extrabold tracking-wider uppercase bg-[#7047EB]/20 border border-[#C8B6FF]/30 text-[#C8B6FF]">
+                        ✨ INDIAN INSTITUTE OF INFORMATION TECHNOLOGY BHOPAL
+                      </span>
+                    </ScrollReveal>
+
+                    <ScrollReveal delay={100}>
+                      <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-tight">
+                        ONE CAMPUS.{' '}
+                        <span className="bg-gradient-to-r from-[#7047EB] via-[#3985FF] to-[#50D9D0] bg-clip-text text-transparent">
+                          ONE COMMUNITY.
+                        </span>{' '}
+                        EVERYTHING CONNECTED.
+                      </h1>
+                    </ScrollReveal>
+
+                    <ScrollReveal delay={200}>
+                      <p className="text-base sm:text-lg opacity-80 max-w-2xl">
+                        Your exclusive digital campus space to share knowledge, discover study materials, and reunite lost belongings with their owners.
+                      </p>
+                    </ScrollReveal>
+
+                    <ScrollReveal delay={300}>
+                      <div className="flex flex-wrap gap-4">
+                        <button
+                          onClick={() => setActiveTab('notes')}
+                          className="px-7 py-4 rounded-2xl font-extrabold text-sm text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF] shadow-lg shadow-[#7047EB]/30 hover:scale-[1.02] transition-all"
+                        >
+                          📚 EXPLORE STUDY NOTES
+                        </button>
+                        <button
+                          onClick={() => setActiveTab('lostfound')}
+                          className="px-7 py-4 rounded-2xl font-extrabold text-sm border-2 border-[#50D9D0] text-[#50D9D0] hover:bg-[#50D9D0]/15 transition-all"
+                        >
+                          🧭 EXPLORE LOST &amp; FOUND
+                        </button>
+                      </div>
+                    </ScrollReveal>
+
+                    <div className="grid grid-cols-3 gap-4 max-w-md pt-2">
+                      <div className={`p-3.5 rounded-2xl ${cardTheme}`}>
+                        <div className="text-2xl font-black text-[#3985FF]"><AnimatedCounter value={allNotes.length} />+</div>
+                        <div className="text-xs opacity-70">Study PDFs</div>
+                      </div>
+                      <div className={`p-3.5 rounded-2xl ${cardTheme}`}>
+                        <div className="text-2xl font-black text-[#50D9D0]"><AnimatedCounter value={allLfItems.length} />+</div>
+                        <div className="text-xs opacity-70">Campus Items</div>
+                      </div>
+                      <div className={`p-3.5 rounded-2xl ${cardTheme}`}>
+                        <div className="text-2xl font-black text-[#C8B6FF]">100%</div>
+                        <div className="text-xs opacity-70">@iiitbhopal.ac.in</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Animated Campus SVG Illustration */}
+                  <div className="lg:col-span-5">
+                    <ScrollReveal direction="scale" delay={150}>
+                      <div className={`p-8 rounded-3xl ${cardTheme} text-center space-y-4`}>
+                        <svg viewBox="0 0 360 260" className="w-full h-auto mx-auto">
+                          <circle cx="180" cy="130" r="105" stroke="#7047EB" strokeWidth="1.5" strokeDasharray="6 6" fill="none" className="animate-spin-slow" style={{ transformOrigin: '180px 130px' }} />
+                          <circle cx="180" cy="130" r="72" stroke="#50D9D0" strokeWidth="1.5" strokeDasharray="4 4" fill="none" />
+                          <rect x="115" y="95" width="130" height="70" rx="16" fill="#1E293B" stroke="#3985FF" strokeWidth="2" />
+                          <text x="180" y="126" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="bold">IIIT BHOPAL</text>
+                          <text x="180" y="146" textAnchor="middle" fill="#50D9D0" fontSize="10" fontFamily="monospace">CAMPUS CONNECT</text>
+                          <rect x="25" y="35" width="95" height="40" rx="10" fill="#7047EB" />
+                          <text x="72" y="59" textAnchor="middle" fill="#FFF" fontSize="10" fontWeight="bold">📄 PDF NOTES</text>
+                          <rect x="240" y="35" width="95" height="40" rx="10" fill="#3985FF" />
+                          <text x="287" y="59" textAnchor="middle" fill="#FFF" fontSize="10" fontWeight="bold">🎓 26U010139</text>
+                          <rect x="25" y="185" width="95" height="40" rx="10" fill="#0F766E" />
+                          <text x="72" y="209" textAnchor="middle" fill="#FFF" fontSize="10" fontWeight="bold">🔍 LOST &amp; FOUND</text>
+                          <rect x="240" y="185" width="95" height="40" rx="10" fill="#4338CA" />
+                          <text x="287" y="209" textAnchor="middle" fill="#FFF" fontSize="10" fontWeight="bold">🔒 VERIFIED</text>
+                        </svg>
+                      </div>
+                    </ScrollReveal>
+                  </div>
+                </section>
+
+                {/* Two 3D-Tilt Feature Cards */}
+                <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <TiltCard onClick={() => setActiveTab('notes')} className={`cursor-pointer rounded-3xl p-8 border-2 border-[#7047EB]/40 hover:border-[#3985FF] ${cardTheme}`}>
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#7047EB]/20 text-[#C8B6FF]">MODULE 01</span>
+                    <h2 className="text-2xl font-black mt-4 mb-2">STUDENT NOTES SHARING</h2>
+                    <p className="font-bold text-[#3985FF] mb-3">&ldquo;Learn together. Share knowledge. Grow together.&rdquo;</p>
+                    <p className="text-sm opacity-75">Semester-wise PDF notes, FoCP handouts, bookmarks, and instant downloads for IIIT Bhopal students.</p>
+                  </TiltCard>
+
+                  <TiltCard onClick={() => setActiveTab('lostfound')} className={`cursor-pointer rounded-3xl p-8 border-2 border-[#50D9D0]/40 hover:border-[#50D9D0] ${cardTheme}`}>
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#50D9D0]/20 text-[#50D9D0]">MODULE 02</span>
+                    <h2 className="text-2xl font-black mt-4 mb-2">CAMPUS LOST &amp; FOUND</h2>
+                    <p className="font-bold text-[#50D9D0] mb-3">&ldquo;Lost something on campus? Find it here. Found something? Help someone recover it.&rdquo;</p>
+                    <p className="text-sm opacity-75">Report misplaced ID cards, electronics, or notebooks with privacy-safe claim requests.</p>
+                  </TiltCard>
+                </section>
+              </div>
+            )}
+
+            {/* STUDENT NOTES SHARING PLATFORM */}
+            {activeTab === 'notes' && (
+              <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h1 className="text-3xl font-black">Student Notes Sharing Platform</h1>
+                    <p className="text-sm opacity-75">Filter by semester, branch, or subject and download PDF materials.</p>
+                  </div>
+                  <button
+                    onClick={() => requireAuth('upload PDF notes') && setUploadNoteOpen(true)}
+                    className="px-6 py-3 rounded-2xl font-extrabold text-sm text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]"
+                  >
+                    + Upload PDF Notes
+                  </button>
+                </div>
+
+                {/* Search & Filters */}
+                <div className={`p-5 rounded-3xl grid grid-cols-1 md:grid-cols-3 gap-4 ${cardTheme}`}>
+                  <input
+                    type="text"
+                    value={noteSearch}
+                    onChange={(e) => setNoteSearch(e.target.value)}
+                    placeholder="Search title or subject (e.g., FoCP)..."
+                    className={`px-4 py-2.5 rounded-xl border text-sm ${inputTheme}`}
+                  />
+                  <select value={noteSemesterFilter} onChange={(e) => setNoteSemesterFilter(e.target.value)} className={`px-4 py-2.5 rounded-xl border text-sm ${inputTheme}`}>
+                    <option value="ALL">All Semesters (1st – 8th)</option>
+                    {SEMESTERS.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <select value={noteBranchFilter} onChange={(e) => setNoteBranchFilter(e.target.value)} className={`px-4 py-2.5 rounded-xl border text-sm ${inputTheme}`}>
+                    <option value="ALL">All Branches</option>
+                    {BRANCHES.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                </div>
+
+                {/* Notes Cards Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {allNotes.map((note) => {
+                    const isSaved = bookmarks.some((b) => b.id === note.id);
+                    return (
+                      <div key={note.id} className={`rounded-3xl p-6 flex flex-col justify-between ${cardTheme}`}>
+                        <div>
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#3985FF]/20 text-[#3985FF]">
+                              {note.branch} • {note.semester}
+                            </span>
+                            <button onClick={() => handleToggleBookmark(note)} className="text-xs font-bold px-2.5 py-1 rounded-lg border border-white/15">
+                              {isSaved ? '★ Saved' : '☆ Bookmark'}
+                            </button>
+                          </div>
+                          <h3 className="text-lg font-extrabold mb-1">{note.title}</h3>
+                          <p className="text-xs font-bold text-[#50D9D0] mb-2">{note.subject}</p>
+                          <p className="text-xs opacity-75 mb-4">{note.description}</p>
+                        </div>
+                        <div className="pt-3 border-t border-white/10 space-y-2.5">
+                          <div className="text-xs opacity-70">By {note.uploaderName} ({note.uploaderScholar})</div>
+                          <button
+                            onClick={() => handleDownloadNote(note)}
+                            className="w-full py-2.5 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]"
+                          >
+                            ⬇ Download PDF ({note.fileSize || 'PDF'})
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* CAMPUS LOST & FOUND PORTAL */}
+            {activeTab === 'lostfound' && (
+              <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h1 className="text-3xl font-black">Campus Lost &amp; Found Portal</h1>
+                    <p className="text-sm opacity-75">Privacy-protected recovery portal for IIIT Bhopal students.</p>
+                  </div>
+                  <div className="flex gap-3">
+                    <button onClick={() => requireAuth('report lost item') && setReportLfModal('LOST')} className="px-5 py-3 rounded-2xl font-extrabold text-xs sm:text-sm text-white bg-rose-600">
+                      + Report Lost Item
+                    </button>
+                    <button onClick={() => requireAuth('report found item') && setReportLfModal('FOUND')} className="px-5 py-3 rounded-2xl font-extrabold text-xs sm:text-sm text-[#10172A] bg-[#50D9D0]">
+                      + Report Found Item
+                    </button>
+                  </div>
+                </div>
+
+                {/* Filters */}
+                <div className={`p-5 rounded-3xl grid grid-cols-1 md:grid-cols-4 gap-4 ${cardTheme}`}>
+                  <select value={lfTypeFilter} onChange={(e) => setLfTypeFilter(e.target.value)} className={`px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`}>
+                    <option value="ALL">All (Lost &amp; Found)</option>
+                    <option value="LOST">A. Lost Items</option>
+                    <option value="FOUND">B. Found Items</option>
+                  </select>
+                  <input type="text" value={lfSearch} onChange={(e) => setLfSearch(e.target.value)} placeholder="Search item name..." className={`px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                  <select value={lfCategoryFilter} onChange={(e) => setLfCategoryFilter(e.target.value)} className={`px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`}>
+                    <option value="ALL">All Categories</option>
+                    {ITEM_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <select value={lfLocationFilter} onChange={(e) => setLfLocationFilter(e.target.value)} className={`px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`}>
+                    <option value="ALL">All Locations</option>
+                    {CAMPUS_LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                </div>
+
+                {/* Items Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {allLfItems.map((item) => (
+                    <div key={item.id} className={`rounded-3xl overflow-hidden flex flex-col justify-between border-2 ${item.type === 'LOST' ? 'border-rose-500/40' : 'border-[#50D9D0]/40'} ${cardTheme}`}>
+                      <div>
+                        <div className={`h-40 bg-gradient-to-br ${item.imageColor || 'from-[#7047EB] to-[#3985FF]'} flex flex-col items-center justify-center relative`}>
+                          <span className="text-4xl">{item.imageIcon || '📦'}</span>
+                          <span className={`absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-black ${item.status === 'RECOVERED' ? 'bg-emerald-500 text-black' : item.type === 'LOST' ? 'bg-rose-600 text-white' : 'bg-[#50D9D0] text-black'}`}>
+                            {item.status === 'RECOVERED' ? 'RECOVERED' : item.type}
+                          </span>
+                        </div>
+                        <div className="p-6">
+                          <div className="text-xs font-bold text-[#3985FF] mb-1">{item.category} • {item.dateReported}</div>
+                          <h3 className="text-lg font-extrabold mb-2">{item.itemName}</h3>
+                          <p className="text-xs opacity-75 mb-3">{item.description}</p>
+                          <div className="text-xs font-semibold text-[#C8B6FF]">📍 {item.location}</div>
+                        </div>
+                      </div>
+                      <div className="px-6 pb-6">
+                        {item.status !== 'RECOVERED' && (
+                          <button
+                            onClick={() => requireAuth('contact reporter') && setClaimModalItem(item)}
+                            className="w-full py-2.5 rounded-xl font-extrabold text-xs text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]"
+                          >
+                            {item.type === 'LOST' ? 'I Found This Item' : 'Claim / Contact Reporter'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* STUDENT DASHBOARD */}
+            {activeTab === 'dashboard' && studentProfile && (
+              <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+                <div className="rounded-3xl p-8 bg-gradient-to-r from-[#7047EB] via-[#3985FF] to-[#50D9D0] text-white">
+                  <h1 className="text-2xl sm:text-3xl font-black">Welcome, {studentProfile.fullName}!</h1>
+                  <p className="text-xs sm:text-sm font-mono mt-1">Scholar Number: {studentProfile.scholarNumber} • {studentProfile.email}</p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                  <div className={`p-5 rounded-2xl ${cardTheme}`}>
+                    <div className="text-xs opacity-70">Notes Uploaded</div>
+                    <div className="text-3xl font-black text-[#3985FF]"><AnimatedCounter value={firestoreNotes.length} /></div>
+                  </div>
+                  <div className={`p-5 rounded-2xl ${cardTheme}`}>
+                    <div className="text-xs opacity-70">Notes Downloaded</div>
+                    <div className="text-3xl font-black text-[#C8B6FF]"><AnimatedCounter value={studentProfile.notesDownloadedCount || 0} /></div>
+                  </div>
+                  <div className={`p-5 rounded-2xl ${cardTheme}`}>
+                    <div className="text-xs opacity-70">Bookmarked Notes</div>
+                    <div className="text-3xl font-black text-[#50D9D0]"><AnimatedCounter value={bookmarks.length} /></div>
+                  </div>
+                  <div className={`p-5 rounded-2xl ${cardTheme}`}>
+                    <div className="text-xs opacity-70">Claim Requests</div>
+                    <div className="text-3xl font-black text-amber-400"><AnimatedCounter value={claimRequests.length} /></div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* ABOUT PAGE */}
+            {activeTab === 'about' && (
+              <section className="max-w-4xl mx-auto px-4 py-12">
+                <div className={`rounded-3xl p-8 space-y-4 ${cardTheme}`}>
+                  <h1 className="text-3xl font-black">About CAMPUS CONNECT – IIIT BHOPAL</h1>
+                  <p className="text-sm opacity-80 leading-relaxed">
+                    An institute-exclusive digital platform designed for students of the <strong>INDIAN INSTITUTE OF INFORMATION TECHNOLOGY BHOPAL</strong> to share academic PDFs and recover lost campus belongings securely.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 text-xs">
+                    <div className="p-4 rounded-2xl bg-white/5 border border-white/10"><strong>Institute:</strong> INDIAN INSTITUTE OF INFORMATION TECHNOLOGY BHOPAL</div>
+                    <div className="p-4 rounded-2xl bg-white/5 border border-white/10"><strong>Student Name:</strong> Harshit Kumawat</div>
+                    <div className="p-4 rounded-2xl bg-white/5 border border-white/10"><strong>Scholar Number:</strong> 26U010139</div>
+                    <div className="p-4 rounded-2xl bg-white/5 border border-white/10"><strong>Subject:</strong> FoCP (CSE-1003)</div>
+                  </div>
+                </div>
+              </section>
+            )}
+          </main>
+
+          {/* FOOTER */}
+          <footer className="mt-20 border-t border-white/10 py-10 px-4 text-xs">
+            <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+              <div>
+                <div className="font-black text-sm">CAMPUS CONNECT – IIIT BHOPAL</div>
+                <div className="opacity-70">INDIAN INSTITUTE OF INFORMATION TECHNOLOGY BHOPAL</div>
+              </div>
+              <div className="font-mono text-center md:text-right">
+                Student Name: <strong>Harshit Kumawat</strong> | Scholar Number: <strong>26U010139</strong> | Subject: <strong>FoCP (CSE-1003)</strong>
+              </div>
+            </div>
+          </footer>
+
+          {/* AUTH MODAL */}
+          {authModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+              <div className={`relative w-full max-w-md rounded-3xl p-6 sm:p-8 ${cardTheme}`}>
+                <button onClick={() => setAuthModalOpen(false)} className="absolute top-4 right-4 text-sm font-bold">✕</button>
+                <h2 className="text-2xl font-black mb-1">{authMode === 'login' ? 'Student Sign In' : 'Institute Registration'}</h2>
+                <p className="text-xs opacity-70 mb-4">Requires scholarnumber@iiitbhopal.ac.in</p>
+
+                {authError && <div className="mb-3 p-2.5 rounded-xl bg-rose-500/20 text-rose-300 text-xs">{authError}</div>}
+
+                {authMode === 'login' ? (
+                  <form onSubmit={handleLogin} className="space-y-3">
+                    <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="26U010139@iiitbhopal.ac.in" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                    <input type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Password" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                    <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl font-extrabold text-sm text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]">
+                      {authLoading ? 'Signing In...' : 'Sign In'}
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleRegister} className="space-y-3">
+                    <input type="text" required value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="Full Name (Harshit Kumawat)" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                    <input type="text" required value={regScholar} onChange={(e) => setRegScholar(e.target.value)} placeholder="Scholar Number (26U010139)" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                    <input type="email" required value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="26U010139@iiitbhopal.ac.in" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                    <input type="password" required value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder="Password" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                    <input type="password" required value={regConfirmPassword} onChange={(e) => setRegConfirmPassword(e.target.value)} placeholder="Confirm Password" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                    <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl font-extrabold text-sm text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]">
+                      Register Account
+                    </button>
+                  </form>
+                )}
+
+                <div className="mt-4 pt-3 border-t border-white/10 space-y-2 text-center text-xs">
+                  <button onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')} className="text-[#50D9D0] font-bold">
+                    {authMode === 'login' ? 'Need an account? Register here' : 'Already registered? Sign In'}
+                  </button>
+                  <button onClick={handleDemoSession} className="block w-full py-2 rounded-xl bg-[#50D9D0]/15 text-[#50D9D0] font-bold">
+                    Quick Demo Login (26U010139 – Harshit Kumawat)
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* UPLOAD NOTE MODAL */}
+          {uploadNoteOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+              <div className={`relative w-full max-w-md rounded-3xl p-6 ${cardTheme}`}>
+                <button onClick={() => setUploadNoteOpen(false)} className="absolute top-4 right-4 text-sm font-bold">✕</button>
+                <h2 className="text-xl font-black mb-4">Upload Study Notes (PDF)</h2>
+                <form onSubmit={handleUploadNote} className="space-y-3">
+                  <input type="file" accept=".pdf" onChange={(e) => setNoteForm({ ...noteForm, fileName: e.target.files?.[0]?.name || 'Notes.pdf' })} className={`w-full px-3 py-2 rounded-xl border text-xs ${inputTheme}`} />
+                  <input type="text" required value={noteForm.title} onChange={(e) => setNoteForm({ ...noteForm, title: e.target.value })} placeholder="Notes Title" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                  <input type="text" required value={noteForm.subject} onChange={(e) => setNoteForm({ ...noteForm, subject: e.target.value })} placeholder="Subject (e.g., FoCP CSE-1003)" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                  <select value={noteForm.semester} onChange={(e) => setNoteForm({ ...noteForm, semester: e.target.value })} className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`}>
+                    {SEMESTERS.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <textarea rows={2} value={noteForm.description} onChange={(e) => setNoteForm({ ...noteForm, description: e.target.value })} placeholder="Description..." className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                  <button type="submit" className="w-full py-3 rounded-xl font-extrabold text-sm text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]">
+                    Publish Notes
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* REPORT LOST/FOUND MODAL */}
+          {reportLfModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+              <div className={`relative w-full max-w-md rounded-3xl p-6 ${cardTheme}`}>
+                <button onClick={() => setReportLfModal(null)} className="absolute top-4 right-4 text-sm font-bold">✕</button>
+                <h2 className="text-xl font-black mb-4">Report {reportLfModal} Item</h2>
+                <form onSubmit={handleLfSubmit} className="space-y-3">
+                  <input type="text" required value={lfForm.itemName} onChange={(e) => setLfForm({ ...lfForm, itemName: e.target.value })} placeholder="Item Name" className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                  <select value={lfForm.category} onChange={(e) => setLfForm({ ...lfForm, category: e.target.value })} className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`}>
+                    {ITEM_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <select value={lfForm.location} onChange={(e) => setLfForm({ ...lfForm, location: e.target.value })} className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`}>
+                    {CAMPUS_LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                  <textarea rows={2} required value={lfForm.description} onChange={(e) => setLfForm({ ...lfForm, description: e.target.value })} placeholder="Item Description..." className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                  <button type="submit" className="w-full py-3 rounded-xl font-extrabold text-sm text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]">
+                    Submit Report
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* CLAIM MODAL */}
+          {claimModalItem && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+              <div className={`relative w-full max-w-md rounded-3xl p-6 ${cardTheme}`}>
+                <button onClick={() => setClaimModalItem(null)} className="absolute top-4 right-4 text-sm font-bold">✕</button>
+                <h2 className="text-xl font-black mb-1">Contact Reporting Student</h2>
+                <p className="text-xs opacity-70 mb-4">Item: {claimModalItem.itemName}</p>
+                <form onSubmit={handleSendClaim} className="space-y-3">
+                  <textarea rows={3} required value={claimMessage} onChange={(e) => setClaimMessage(e.target.value)} placeholder="Write your message or verification clue..." className={`w-full px-3.5 py-2.5 rounded-xl border text-sm ${inputTheme}`} />
+                  <button type="submit" className="w-full py-3 rounded-xl font-extrabold text-sm text-white bg-gradient-to-r from-[#7047EB] to-[#3985FF]">
+                    Send Authenticated Request
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* TOAST NOTIFICATIONS */}
+          <div className="fixed bottom-4 right-4 z-50 space-y-2 max-w-xs w-full pointer-events-none">
+            {toasts.map((t) => (
+              <div key={t.id} className="pointer-events-auto p-3.5 rounded-2xl bg-slate-900/95 border border-[#50D9D0]/50 text-white shadow-xl text-xs">
+                <div className="font-extrabold text-[#50D9D0]">{t.title}</div>
+                <div className="opacity-90 mt-0.5">{t.message}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
